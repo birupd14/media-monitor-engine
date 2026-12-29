@@ -1,0 +1,63 @@
+# ============================================================
+# DAFTAR BLOKIR UNGGAHAN (.gitignore)
+# Tujuan: kunci rahasia, skrip pengisian lokal, dan daftar
+# kueri/kanal/kasus lapangan TIDAK BOLEH ikut terunggah ke
+# GitHub Publik. Jangan hapus aturan di bawah ini.
+# ============================================================
+
+# --- Folder khusus lokal (skrip pengisian + data konfigurasi) ---
+/lokal/
+lokal/
+
+# --- File rahasia / konfigurasi sensitif ---
+.env
+.env.*
+!.env.contoh
+*.env
+*.pem
+*.key
+*.p12
+secrets.*
+*secret*.json
+*kredensial*
+*credentials*.json
+service-account*.json
+web/config.js
+
+# --- Daftar kueri, kanal, kamus penyaring, kasus lapangan ---
+*kueri*.json
+*kueri*.csv
+*kanal*.json
+*kanal*.csv
+*homonim*
+*kamus*
+*kasus_lapangan*
+*watchlist*
+konfigurasi.json
+konfigurasi.*.json
+
+# --- Cadangan data tim & hasil ekspor ---
+cadangan/
+*.dump
+*.backup
+ekspor_*.csv
+ekspor_*.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# --- Supabase lokal & lain-lain ---
+supabase/.temp/
+supabase/.branches/
+.wrangler/
+node_modules/
+.DS_Store
+*.log

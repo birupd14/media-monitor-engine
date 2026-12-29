@@ -1,0 +1,6 @@
+body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f9;color:#1d2433}
+main{max-width:34rem;margin:3rem auto;padding:0 1rem}
+ul{list-style:none;padding:0}
+li{background:#fff;border-radius:.5rem;padding:.8rem 1rem;margin:.5rem 0;display:flex;justify-content:space-between;border-left:.4rem solid #aab}
+li.ok{border-color:#1a9c4b}li.gagal{border-color:#d13030}li.menunggu{border-color:#c9a400}
+.catatan{font-size:.85rem;color:#556}

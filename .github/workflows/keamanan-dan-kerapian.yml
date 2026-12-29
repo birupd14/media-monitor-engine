@@ -1,0 +1,61 @@
+name: Keamanan dan Kerapian
+
+# Jalan setiap ada unggahan, permintaan gabung, dan seminggu sekali.
+# Catatan: jadwal otomatis di repositori publik dimatikan GitHub bila 60 hari
+# tanpa perubahan kode. Lakukan satu perubahan kecil sebelum 60 hari.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pindai-rahasia:
+    name: Pindai kebocoran kunci rahasia
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pindai berkas terlacak
+        run: python skrip/pindai_rahasia.py
+      - name: Periksa kata terlarang (daftar disimpan di Secret, bukan di kode)
+        env:
+          DAFTAR_KATA_TERLARANG: ${{ secrets.DAFTAR_KATA_TERLARANG }}
+        run: python skrip/periksa_netral.py --wajib
+      - name: Pindai riwayat git dengan gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  kerapian-dan-tes:
+    name: Kerapian kode dan tes otomatis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Cek kerapian (ruff)
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Tes otomatis
+        run: pytest -q
