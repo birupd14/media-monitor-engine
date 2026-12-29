@@ -12,13 +12,16 @@ HARUS_DIBLOKIR = [
     "web/config.js",
     "daftar_kueri.json",
     "kanal_pantauan.csv",
-    "kamus_homonim.txt",
+    "kamus_homonim.json",
+    "kamus_homonim.csv",
     "cadangan/human_reviews.csv",
     "kunci.pem",
 ]
 HARUS_LOLOS = [
     ".env.contoh",
     "pekerja/pemantau/log_aman.py",
+    "pekerja/pemantau/homonim.py",
+    "pekerja/pemantau/kamus.py",
     "supabase/migrations/20261229000000_tabel_awal.sql",
 ]
 

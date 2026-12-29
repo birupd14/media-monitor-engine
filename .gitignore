@@ -29,8 +29,10 @@ web/config.js
 *kueri*.csv
 *kanal*.json
 *kanal*.csv
-*homonim*
-*kamus*
+*homonim*.json
+*homonim*.csv
+*kamus*.json
+*kamus*.csv
 *kasus_lapangan*
 *watchlist*
 konfigurasi.json

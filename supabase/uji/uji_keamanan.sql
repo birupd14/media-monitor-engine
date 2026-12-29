@@ -127,6 +127,8 @@ reset role;
 -- ===== 7. struktur: title_hash dan ocr_hash terpisah, anon tanpa hak =====
 select uji.harus_jumlah($q$select 1 from information_schema.columns where table_name='videos' and column_name in ('title_hash','ocr_hash')$q$, 2);
 select uji.harus_jumlah($q$select 1 from information_schema.role_table_grants where grantee='anon' and table_schema='public'$q$, 0);
+-- video yang sudah punya human_reviews / video_analyses dilarang ikut terhapus
+select uji.harus_gagal($q$delete from videos where id='20000000-0000-0000-0000-000000000001'$q$);
 
 \o
 \echo SEMUA UJI KEAMANAN LULUS

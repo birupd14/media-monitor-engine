@@ -152,7 +152,7 @@ create table if not exists public.video_figures (
 -- ---------------------------------------------------------------------
 create table if not exists public.video_analyses (
   id              uuid primary key default gen_random_uuid(),
-  video_id        uuid not null references public.videos(id) on delete cascade,
+  video_id        uuid not null references public.videos(id) on delete restrict,
   analyzer        text not null,                      -- nama komponen/model pembuat analisis
   indication      text not null check (indication in
                   ('INDIKASI_AWAL','PERLU_VERIFIKASI','AMAN','TIDAK_RELEVAN')),
@@ -168,7 +168,7 @@ create index if not exists video_analyses_video_idx on public.video_analyses (vi
 -- ---------------------------------------------------------------------
 create table if not exists public.human_reviews (
   id              uuid primary key default gen_random_uuid(),
-  video_id        uuid not null references public.videos(id) on delete cascade,
+  video_id        uuid not null references public.videos(id) on delete restrict,
   reviewer_id     uuid not null default auth.uid(),
 
   -- Usulan awal anggota tim: empat label penilaian isi
