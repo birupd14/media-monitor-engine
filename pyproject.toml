@@ -18,3 +18,6 @@ select = ["E", "F", "I", "B", "W"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["pekerja", "."]
+
+[tool.setuptools.packages.find]
+where = ["pekerja"]
