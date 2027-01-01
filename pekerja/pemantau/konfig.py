@@ -16,6 +16,8 @@ NAMA_URL = ("SUPABASE_URL",)
 NAMA_KUNCI_PUBLIK = ("SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEY")
 NAMA_KUNCI_PEKERJA = ("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY")
 NAMA_KUNCI_YOUTUBE = ("YOUTUBE_API_KEY",)
+NAMA_KUNCI_GEMINI = ("GEMINI_API_KEY",)
+NAMA_KUNCI_GROQ = ("GROQ_API_KEY",)
 
 
 class KonfigKurang(RuntimeError):
@@ -35,6 +37,8 @@ class Konfig:
     supabase_url: str
     kunci_pekerja: str = field(repr=False)
     kunci_youtube: str = field(repr=False)
+    kunci_gemini: str | None = field(default=None, repr=False)
+    kunci_groq: str | None = field(default=None, repr=False)
 
     def __repr__(self) -> str:  # jangan pernah membocorkan nilai lewat repr
         return "Konfig(supabase_url=<disembunyikan>, kunci=<disembunyikan>)"
@@ -52,4 +56,10 @@ def muat_konfig(lingkungan: dict[str, str] | None = None) -> Konfig:
     ]
     if kurang:
         raise KonfigKurang("Belum diisi: " + ", ".join(kurang))
-    return Konfig(supabase_url=url.rstrip("/"), kunci_pekerja=pekerja, kunci_youtube=youtube)
+    return Konfig(
+        supabase_url=url.rstrip("/"),
+        kunci_pekerja=pekerja,
+        kunci_youtube=youtube,
+        kunci_gemini=_ambil(NAMA_KUNCI_GEMINI, env),
+        kunci_groq=_ambil(NAMA_KUNCI_GROQ, env),
+    )
