@@ -332,9 +332,7 @@ def jalankan_siklus(
                 .astimezone(timezone.utc)
                 .strftime("%Y-%m-%dT%H:%M:%SZ")
             )
-            daftar_rencana.extend(
-                (kueri, "relevance", batas_radar_viral) for kueri in kueri_aktif
-            )
+            daftar_rencana.extend((kueri, "relevance", batas_radar_viral) for kueri in kueri_aktif)
 
         for kueri, urutan, batas_waktu_terbit in daftar_rencana:
             if terpakai_search >= BATAS_SEARCH_LIST_HARIAN:
