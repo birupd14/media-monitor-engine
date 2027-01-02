@@ -351,11 +351,11 @@ def test_siklus_penuh_deduplikasi_dua_lapis_radar_viral_dan_antrean():
         sekarang=datetime(2027, 1, 1, 11, 10, 0, tzinfo=timezone.utc),
     )
 
-    # 1 panggilan date + 1 panggilan relevance (radar viral tanpa publishedAfter)
+    # 1 panggilan date + 1 panggilan relevance (radar viral dibatasi 365 hari terakhir)
     assert ringkasan["panggilan_search"] == 2
     assert yt.panggilan_cari[0][0] == "date"
     assert yt.panggilan_cari[0][1] is not None
-    assert yt.panggilan_cari[1] == ("relevance", None)
+    assert yt.panggilan_cari[1] == ("relevance", "2026-01-01T11:10:00Z")
 
     # Video yang sudah ada di Supabase tidak dikirim ke videos.list
     assert "vid-sudah-ada" not in yt.id_diminta_detail
@@ -367,6 +367,9 @@ def test_siklus_penuh_deduplikasi_dua_lapis_radar_viral_dan_antrean():
     assert len(supa.antrean) == 1
     assert supa.run_selesai is not None
     assert supa.run_selesai["status"] == "PARTIAL"
+    # Video lolos Lapis 1 & Lapis 2 ikut diberi analisis sentimen/risiko
+    assert len(supa.analisis) == 3
+    assert all("sentiment" in a and "risk_score" in a for a in supa.analisis)
 
     # Pastikan video ditolak disimpan ringkas (deskripsi kosong untuk hemat ruang)
     baris_tolak = [v for v in supa.videos if v["youtube_video_id"] == "vid-tolak"][0]
@@ -391,12 +394,14 @@ def test_rem_kuota_harian_menghentikan_search_list():
     assert supa.run_selesai["status"] == "PARTIAL"
 
 
-def test_baris_video_menyimpan_nama_kanal_dan_kosong_jadi_none():
+def test_baris_video_menyimpan_nama_kanal_dan_komentar():
     from pemantau.pekerja_pencari import _bangun_baris_video
 
     detail = _buat_detail("vid-kanal", "Judul Fiktif")
+    detail = detail.__class__(**{**detail.__dict__, "comment_count": 42})
     baris = _bangun_baris_video(detail, filter_status="PASSED_RULES", channel_uuid=None)
     assert baris["channel_title"] == "Kanal Fiktif"
+    assert baris["comment_count"] == 42
 
     detail_kosong = _buat_detail("vid-kosong", "Judul Fiktif Dua")
     detail_kosong = detail_kosong.__class__(**{**detail_kosong.__dict__, "nama_kanal": "  "})
@@ -404,3 +409,28 @@ def test_baris_video_menyimpan_nama_kanal_dan_kosong_jadi_none():
         detail_kosong, filter_status="PASSED_RULES", channel_uuid=None
     )
     assert baris_kosong["channel_title"] is None
+
+
+def test_video_lebih_tua_dari_satu_tahun_dilewati_dan_normalisasi_sentimen():
+    from pemantau.pekerja_pencari import _terlalu_lama
+    from pemantau.penjaga_ai import _normalisasi_hasil
+
+    sekarang = datetime(2027, 1, 2, 10, 0, 0, tzinfo=timezone.utc)
+    assert _terlalu_lama("2017-05-01T00:00:00Z", sekarang=sekarang) is True
+    assert _terlalu_lama("2026-06-01T00:00:00Z", sekarang=sekarang) is False
+
+    hasil = _normalisasi_hasil(
+        {
+            "relevan": True,
+            "indikasi": "INDIKASI_AWAL",
+            "sentimen": "NEGATIF",
+            "skor_risiko": 92,
+            "keyakinan": 0.9,
+            "alasan_singkat": "Judul sensasional dengan tuduhan.",
+        },
+        analyzer="gemini:test",
+        memakai_thumbnail=True,
+    )
+    assert hasil.sentiment == "NEGATIF"
+    assert hasil.risk_score == 92
+    assert hasil.indication == "INDIKASI_AWAL"

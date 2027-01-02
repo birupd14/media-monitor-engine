@@ -364,13 +364,13 @@ window.MejaSupabase = (function () {
     const sesi = sesiAktif;
     const daftarJanji = [
       permintaanRest(
-        'videos?select=id,youtube_video_id,youtube_channel_id,channel_title,channel_id,title,description,thumbnail_url,published_at,duration_seconds,view_count,like_count,source,filter_status,youtube_status,is_hidden,locked_by,locked_by_label,locked_at,lock_expires_at,created_at&filter_status=neq.REJECTED&is_hidden=eq.false&youtube_status=eq.AVAILABLE&order=published_at.desc.nullslast,created_at.desc&limit=250'
+        'videos?select=id,youtube_video_id,youtube_channel_id,channel_title,channel_id,title,description,thumbnail_url,published_at,duration_seconds,view_count,like_count,comment_count,has_activity_spike,spike_detected_at,source,filter_status,youtube_status,is_hidden,locked_by,locked_by_label,locked_at,lock_expires_at,created_at&filter_status=neq.REJECTED&is_hidden=eq.false&youtube_status=eq.AVAILABLE&order=published_at.desc.nullslast,created_at.desc&limit=250'
       ),
       permintaanRest(
         'human_reviews?select=id,video_id,reviewer_id,content_label,safe_subtype,evidence_quote,actual_fact,marked_timestamps,verification_status,verified_by,verified_at,verification_note,created_at,updated_at&order=updated_at.desc&limit=600'
       ),
       permintaanRest(
-        'video_analyses?select=id,video_id,analyzer,indication,evidence_quote,confidence,created_at&order=created_at.desc&limit=600'
+        'video_analyses?select=id,video_id,analyzer,indication,sentiment,risk_score,evidence_quote,confidence,created_at&order=created_at.desc&limit=600'
       ),
       permintaanRest(
         'figures?select=id,slug,display_name,is_active&order=display_name.asc'

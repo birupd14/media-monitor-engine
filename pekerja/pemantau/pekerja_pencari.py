@@ -42,6 +42,8 @@ from pemantau.youtube_klien import (
 
 MUNDUR_TUMPANG_TINDIH_MENIT = 15
 BATAS_MUNDUR_AWAL_JAM = 24
+BATAS_USIA_RADAR_VIRAL_HARI = 365
+MAKS_NILAI_NADA_PER_SIKLUS = 15
 JENIS_ANTREAN_AI = "AI_GUARD"
 
 
@@ -68,6 +70,22 @@ def hitung_published_after(
     return waktu_awal.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _terlalu_lama(
+    published_at: str | None,
+    *,
+    sekarang: datetime,
+    batas_hari: int = BATAS_USIA_RADAR_VIRAL_HARI,
+) -> bool:
+    """Kembalikan True jika tanggal terbit video lebih tua dari batas maksimal (365 hari)."""
+    if not published_at:
+        return False
+    try:
+        terbit = datetime.fromisoformat(str(published_at).replace("Z", "+00:00"))
+        return terbit < (sekarang - timedelta(days=batas_hari))
+    except ValueError:
+        return False
+
+
 def _bangun_baris_video(
     detail: DetailVideo,
     *,
@@ -88,6 +106,7 @@ def _bangun_baris_video(
         "duration_seconds": detail.duration_seconds,
         "view_count": detail.view_count,
         "like_count": detail.like_count,
+        "comment_count": detail.comment_count,
         "title_hash": detail.title_hash,
         "source": "SEARCH",
         "filter_status": filter_status,
@@ -141,6 +160,8 @@ def _proses_satu_video_dengan_ai(
         indication=hasil_ai.indication,
         evidence_quote=hasil_ai.evidence_quote,
         confidence=hasil_ai.confidence,
+        sentiment=hasil_ai.sentiment,
+        risk_score=hasil_ai.risk_score,
         raw_result={
             "relevan": hasil_ai.relevan,
             "alasan_lapis_satu": alasan_lapis_satu,
@@ -148,6 +169,44 @@ def _proses_satu_video_dengan_ai(
         },
     )
     return status_akhir
+
+
+def _nilai_nada_video_lolos(
+    *,
+    video_uuid: str,
+    detail: DetailVideo,
+    nama_tokoh: str,
+    alasan_lapis_satu: str,
+    supabase: KlienSupabase,
+    penjaga_ai: PenjagaAIMikro,
+) -> bool:
+    """Nilai sentimen & skor risiko untuk video yang sudah lolos Lapis 1 (tidak memblokir simpan)."""
+    try:
+        hasil_ai = penjaga_ai.nilai_video(
+            nama_tokoh=nama_tokoh,
+            judul=detail.title,
+            deskripsi=detail.description,
+            nama_kanal=detail.nama_kanal,
+            thumbnail_url=detail.thumbnail_url,
+        )
+        supabase.simpan_analisis_video(
+            video_id=video_uuid,
+            analyzer=hasil_ai.analyzer,
+            indication=hasil_ai.indication,
+            evidence_quote=hasil_ai.evidence_quote,
+            confidence=hasil_ai.confidence,
+            sentiment=hasil_ai.sentiment,
+            risk_score=hasil_ai.risk_score,
+            raw_result={
+                "relevan": hasil_ai.relevan,
+                "alasan_lapis_satu": alasan_lapis_satu,
+                "memakai_thumbnail": hasil_ai.memakai_thumbnail,
+                "tahap": "penilaian_nada_lapis_satu",
+            },
+        )
+        return True
+    except AIGangguanError:
+        return False
 
 
 def _proses_antrean_tertunda(
@@ -268,7 +327,14 @@ def jalankan_siklus(
             (kueri, "date", published_after) for kueri in kueri_aktif
         ]
         if sertakan_radar_viral:
-            daftar_rencana.extend((kueri, "relevance", None) for kueri in kueri_aktif)
+            batas_radar_viral = (
+                (waktu_sekarang - timedelta(days=BATAS_USIA_RADAR_VIRAL_HARI))
+                .astimezone(timezone.utc)
+                .strftime("%Y-%m-%dT%H:%M:%SZ")
+            )
+            daftar_rencana.extend(
+                (kueri, "relevance", batas_radar_viral) for kueri in kueri_aktif
+            )
 
         for kueri, urutan, batas_waktu_terbit in daftar_rencana:
             if terpakai_search >= BATAS_SEARCH_LIST_HARIAN:
@@ -318,7 +384,13 @@ def jalankan_siklus(
                 ada_kendala = True
 
         # Langkah 4 & 5: Saring dua lapis dan simpan hasil ke Supabase.
+        jumlah_nilai_nada = 0
         for detail in daftar_detail:
+            # Pengaman tambahan: abaikan video lebih tua dari 1 tahun (365 hari)
+            if _terlalu_lama(detail.published_at, sekarang=waktu_sekarang):
+                video_ditolak += 1
+                continue
+
             figure_id = calon_per_video[detail.youtube_video_id]
             tokoh = peta_tokoh[figure_id]
             info_kanal = peta_kanal.get(detail.youtube_channel_id)
@@ -358,6 +430,16 @@ def jalankan_siklus(
                     figure_id,
                     hasil_satu.match_type or "STRONG_ALIAS",
                 )
+                if jumlah_nilai_nada < MAKS_NILAI_NADA_PER_SIKLUS:
+                    if _nilai_nada_video_lolos(
+                        video_uuid=video_uuid,
+                        detail=detail,
+                        nama_tokoh=str(tokoh["display_name"]),
+                        alasan_lapis_satu=hasil_satu.alasan_ringkas,
+                        supabase=supabase,
+                        penjaga_ai=penjaga_ai,
+                    ):
+                        jumlah_nilai_nada += 1
                 video_lolos += 1
                 continue
 

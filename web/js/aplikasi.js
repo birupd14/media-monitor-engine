@@ -321,11 +321,45 @@
         }
       }
 
+      const sentimen = an && an.sentiment ? String(an.sentiment).toUpperCase() : '';
+      const skorAnalisis = an && an.risk_score != null ? Number(an.risk_score) : null;
+      const lonjakanAktivitas = Boolean(v.has_activity_spike);
+
       const berisiko = Boolean(
         (an && (an.indication === 'INDIKASI_AWAL' || an.indication === 'PERLU_VERIFIKASI')) ||
-        v.filter_status === 'PASSED_AI_GUARD' ||
+        sentimen === 'NEGATIF' ||
+        (skorAnalisis !== null && skorAnalisis >= 50) ||
         (rev && (rev.content_label === 'HOAKS' || rev.content_label === 'FRAMING_INSINUATIF')) ||
         petaRisikoManual[v.youtube_video_id]
+      );
+
+      const skorRisiko = skorAnalisis !== null
+        ? skorAnalisis
+        : berisiko
+        ? 60
+        : 0;
+
+      const tanggalTerbitIso = v.published_at || v.created_at;
+      const waktuTerbitMs = tanggalTerbitIso ? new Date(tanggalTerbitIso).getTime() : NaN;
+      const usiaHari = Number.isFinite(waktuTerbitMs)
+        ? Math.max(0, (Date.now() - waktuTerbitMs) / 86400000)
+        : 0;
+
+      const positifAtauTidakRelevan = Boolean(
+        (rev && (rev.content_label === 'TIDAK_RELEVAN' || rev.content_label === 'KONTEN_AMAN')) ||
+        (an && an.indication === 'TIDAK_RELEVAN') ||
+        (sentimen === 'POSITIF' && !berisiko)
+      );
+
+      // Aturan Antrean Utama:
+      // - Tautan manual selalu masuk selama belum dinilai.
+      // - Video baru <= 30 hari masuk kecuali terdeteksi positif/tidak relevan.
+      // - Video lama 31-365 hari hanya masuk jika ada lonjakan aktivitas & bernada negatif/berisiko.
+      // - Video > 365 hari (mis. 2017) tidak masuk antrean utama (pindah ke tab Data & Semua).
+      const masukAntreanUtama = Boolean(
+        (v.source === 'MANUAL' && !positifAtauTidakRelevan) ||
+        (usiaHari <= 30 && !positifAtauTidakRelevan) ||
+        (usiaHari > 30 && usiaHari <= 365 && lonjakanAktivitas && (berisiko || sentimen === 'NEGATIF'))
       );
 
       const penandaDariDb = rev ? normalisasiPenanda(rev.marked_timestamps) : [];
@@ -358,7 +392,9 @@
         kanal: namaKanal,
         kanalPasti: Boolean(namaKanalPasti),
         viewCount: v.view_count,
-        publishedAt: v.published_at || v.created_at,
+        commentCount: v.comment_count,
+        publishedAt: tanggalTerbitIso,
+        usiaHari: usiaHari,
         durasi: Number(v.duration_seconds || 0),
         source: v.source,
         filterStatus: v.filter_status,
@@ -368,12 +404,38 @@
         lockExpiresAt: v.lock_expires_at || null,
         status: status,
         berisiko: berisiko,
+        sentimen: sentimen,
+        skorRisiko: skorRisiko,
+        lonjakanAktivitas: lonjakanAktivitas,
+        positifAtauTidakRelevan: positifAtauTidakRelevan,
+        masukAntreanUtama: masukAntreanUtama,
         reviewAktif: rev,
         analisisTerbaru: an,
         daftarTokoh: tokohVideo,
         penandaMenit: penandaMenit,
       };
     });
+  }
+
+  function urutkanPrioritasAntrean(daftar) {
+    return daftar.slice().sort(function (a, b) {
+      if (a.berisiko !== b.berisiko) return a.berisiko ? -1 : 1;
+      if (a.skorRisiko !== b.skorRisiko) return b.skorRisiko - a.skorRisiko;
+      const negA = a.sentimen === 'NEGATIF' ? 1 : 0;
+      const negB = b.sentimen === 'NEGATIF' ? 1 : 0;
+      if (negA !== negB) return negB - negA;
+      const tA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+      const tB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+      return tB - tA;
+    });
+  }
+
+  function ambilAntreanUtama() {
+    return urutkanPrioritasAntrean(
+      state.daftarVideo.filter(function (v) {
+        return v.status === 'belum-dinilai' && !dikunciOrangLain(v) && v.masukAntreanUtama;
+      })
+    );
   }
 
   /* =====================================================================
@@ -736,9 +798,11 @@
       return;
     }
 
-    // Prioritaskan video kosong yang sudah dikunci saya, lalu video kosong bebas pertama
+    // Prioritaskan video kosong yang sudah dikunci saya, lalu antrean utama terprioritas
+    const antreanPrioritas = ambilAntreanUtama();
     const kandidat =
       state.daftarVideo.find(function (v) { return v.status === 'belum-dinilai' && dikunciOlehSaya(v); }) ||
+      antreanPrioritas[0] ||
       state.daftarVideo.find(function (v) { return v.status === 'belum-dinilai' && !dikunciOrangLain(v); }) ||
       state.daftarVideo[0] ||
       null;
@@ -850,9 +914,7 @@
      NAVIGASI 3 MENU UTAMA
      ===================================================================== */
   function perbaruiLencanaNavigasi() {
-    const jmlAntrean = state.daftarVideo.filter(function (v) {
-      return v.status === 'belum-dinilai' && !dikunciOrangLain(v);
-    }).length;
+    const jmlAntrean = ambilAntreanUtama().length;
     const jmlVerif = state.daftarVideo.filter(function (v) { return v.status === 'menunggu-verifikasi'; }).length;
     const jmlRekap = state.daftarVideo.filter(function (v) { return v.status === 'valid-bermasalah'; }).length;
 
@@ -1603,25 +1665,38 @@
      RENDER DAFTAR ANTREAN (DESKTOP PANEL KANAN & LACI HP/TABLET)
      ===================================================================== */
   function buatHtmlAntreanRuangKerja() {
-    const antreanKosong = state.daftarVideo.filter(function (v) {
-      return v.status === 'belum-dinilai' && !dikunciOrangLain(v);
+    const antreanUtama = ambilAntreanUtama();
+    const berisiko = urutkanPrioritasAntrean(
+      state.daftarVideo.filter(function (v) {
+        return v.berisiko && v.masukAntreanUtama && (v.status === 'belum-dinilai' || v.status === 'menunggu-verifikasi');
+      })
+    );
+    const dataArsip = state.daftarVideo.filter(function (v) {
+      return !v.masukAntreanUtama || v.positifAtauTidakRelevan;
     });
-    const berisiko = state.daftarVideo.filter(function (v) {
-      return v.berisiko && (v.status === 'belum-dinilai' || v.status === 'menunggu-verifikasi');
-    });
-    const semua = state.daftarVideo;
+    const semua = urutkanPrioritasAntrean(state.daftarVideo);
 
     const daftarTampil =
-      state.subTabRuangKerja === 'antrean' ? antreanKosong :
-      state.subTabRuangKerja === 'berisiko' ? berisiko : semua;
+      state.subTabRuangKerja === 'antrean' ? antreanUtama :
+      state.subTabRuangKerja === 'berisiko' ? berisiko :
+      state.subTabRuangKerja === 'arsip' ? dataArsip : semua;
 
-    const legendaSemua = state.subTabRuangKerja === 'semua'
-      ? '<div class="flex flex-wrap items-center gap-3 px-2 py-1.5 rounded-lg bg-kanvas text-[11px] text-teksSekunder">' +
-          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-merahStatus"></span> Belum Dinilai</span>' +
-          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-kuningStatus"></span> Sedang Dikerjakan</span>' +
-          '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-hijauStatus"></span> Selesai</span>' +
-        '</div>'
-      : '';
+    let infoTab = '';
+    if (state.subTabRuangKerja === 'antrean') {
+      infoTab = '<div class="px-2.5 py-1.5 rounded-lg bg-kanvas text-[11px] text-teksSekunder">' +
+        'Prioritas: <strong>berisiko hoaks/framing &amp; negatif dulu</strong> (maks. 1 bulan terakhir, atau video ≤1 tahun yang melonjak negatif).' +
+      '</div>';
+    } else if (state.subTabRuangKerja === 'arsip') {
+      infoTab = '<div class="px-2.5 py-1.5 rounded-lg bg-kanvas text-[11px] text-teksSekunder">' +
+        'Menampung konten positif/tidak relevan dan video lama (&gt;1 bulan tanpa lonjakan negatif) sebagai data arsip.' +
+      '</div>';
+    } else if (state.subTabRuangKerja === 'semua') {
+      infoTab = '<div class="flex flex-wrap items-center gap-3 px-2 py-1.5 rounded-lg bg-kanvas text-[11px] text-teksSekunder">' +
+        '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-merahStatus"></span> Belum Dinilai</span>' +
+        '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-kuningStatus"></span> Sedang Dikerjakan</span>' +
+        '<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-hijauStatus"></span> Selesai</span>' +
+      '</div>';
+    }
 
     const kartuHtml = daftarTampil.length === 0
       ? '<div class="p-6 text-center rounded-xl border border-dashed border-garis text-xs text-teksSekunder">Tidak ada video pada tab ini.</div>'
@@ -1646,11 +1721,26 @@
               'Selesai (' + lbl + ')';
           }
 
+          const lencana = [];
+          if (v.lonjakanAktivitas) {
+            lencana.push('<span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 text-[10px] font-bold shrink-0">Lonjakan</span>');
+          }
+          if (v.berisiko) {
+            const labelRisiko = v.skorRisiko >= 80 ? 'Risiko Tinggi' : 'Risiko';
+            lencana.push('<span class="px-1.5 py-0.5 rounded bg-red-50 text-merahStatus text-[10px] font-bold shrink-0">' + labelRisiko + '</span>');
+          } else if (v.sentimen === 'POSITIF') {
+            lencana.push('<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-hijauStatus text-[10px] font-bold shrink-0">Positif</span>');
+          } else if (v.usiaHari > 30) {
+            lencana.push('<span class="px-1.5 py-0.5 rounded bg-slate-100 text-teksSekunder text-[10px] font-semibold shrink-0">Arsip</span>');
+          }
+
           const tombolLepasAdmin = terkunciLain && state.sesi && state.sesi.bisaVerifikasi
             ? '<button type="button" data-lepas-admin="' + U.escapeHtml(v.id) + '" class="mt-2 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-kuningStatus text-[11px] font-bold hover:bg-amber-100">' +
                 'Lepas Kunci (' + U.escapeHtml(v.lockedByLabel || 'Rekan') + ')' +
               '</button>'
             : '';
+
+          const infoViews = v.viewCount != null ? ' · ' + U.formatAngkaViews(v.viewCount) + ' tayangan' : '';
 
           return '<div data-pilih-video-kerja="' + U.escapeHtml(v.id) + '" ' +
             'class="p-2.5 rounded-xl border transition cursor-pointer ' +
@@ -1664,7 +1754,7 @@
                     ? '<span data-countdown-id="' + U.escapeHtml(v.id) + '" class="font-mono text-kuningStatus font-bold shrink-0">· ' + U.formatMenitDetik(sisaKunciDetik(v)) + '</span>'
                     : '') +
                 '</div>' +
-                (v.berisiko ? '<span class="px-1.5 py-0.5 rounded bg-red-50 text-merahStatus text-[10px] font-bold shrink-0">Risiko</span>' : '') +
+                '<div class="flex items-center gap-1 shrink-0">' + lencana.join('') + '</div>' +
               '</div>' +
               '<div class="flex items-start gap-2.5">' +
                 '<div class="relative w-20 h-[46px] rounded-lg overflow-hidden bg-[#142547] shrink-0">' +
@@ -1673,7 +1763,7 @@
                 '</div>' +
                 '<div class="min-w-0 flex-1">' +
                   '<p class="text-xs font-semibold text-teksUtama baris-maks-2 leading-snug">' + U.escapeHtml(v.judul) + '</p>' +
-                  '<p class="text-[11px] text-teksSekunder mt-0.5 truncate">' + U.escapeHtml(v.kanal) + ' · ' + U.escapeHtml(U.formatTanggalIndonesia(v.publishedAt)) + '</p>' +
+                  '<p class="text-[11px] text-teksSekunder mt-0.5 truncate">' + U.escapeHtml(v.kanal) + ' · ' + U.escapeHtml(U.formatTanggalIndonesia(v.publishedAt)) + U.escapeHtml(infoViews) + '</p>' +
                 '</div>' +
               '</div>' +
               tombolLepasAdmin +
@@ -1681,12 +1771,13 @@
         }).join('');
 
     return '<div class="space-y-3">' +
-      '<div class="grid grid-cols-3 gap-1 bg-kanvas p-1 rounded-xl border border-garis text-xs font-semibold">' +
-        '<button type="button" data-subtab="antrean" class="py-2 rounded-lg transition ' + (state.subTabRuangKerja === 'antrean' ? 'bg-white text-biruUtama shadow-sm' : 'text-teksSekunder hover:text-teksUtama') + '">Antrean (' + antreanKosong.length + ')</button>' +
-        '<button type="button" data-subtab="berisiko" class="py-2 rounded-lg transition ' + (state.subTabRuangKerja === 'berisiko' ? 'bg-white text-merahStatus shadow-sm' : 'text-teksSekunder hover:text-teksUtama') + '">Berisiko (' + berisiko.length + ')</button>' +
-        '<button type="button" data-subtab="semua" class="py-2 rounded-lg transition ' + (state.subTabRuangKerja === 'semua' ? 'bg-white text-teksUtama shadow-sm' : 'text-teksSekunder hover:text-teksUtama') + '">Semua (' + semua.length + ')</button>' +
+      '<div class="grid grid-cols-4 gap-1 bg-kanvas p-1 rounded-xl border border-garis text-[11px] font-semibold">' +
+        '<button type="button" data-subtab="antrean" class="py-2 px-1 rounded-lg transition truncate ' + (state.subTabRuangKerja === 'antrean' ? 'bg-white text-biruUtama shadow-sm' : 'text-teksSekunder hover:text-teksUtama') + '">Antrean (' + antreanUtama.length + ')</button>' +
+        '<button type="button" data-subtab="berisiko" class="py-2 px-1 rounded-lg transition truncate ' + (state.subTabRuangKerja === 'berisiko' ? 'bg-white text-merahStatus shadow-sm' : 'text-teksSekunder hover:text-teksUtama') + '">Berisiko (' + berisiko.length + ')</button>' +
+        '<button type="button" data-subtab="arsip" class="py-2 px-1 rounded-lg transition truncate ' + (state.subTabRuangKerja === 'arsip' ? 'bg-white text-teksUtama shadow-sm' : 'text-teksSekunder hover:text-teksUtama') + '">Data (' + dataArsip.length + ')</button>' +
+        '<button type="button" data-subtab="semua" class="py-2 px-1 rounded-lg transition truncate ' + (state.subTabRuangKerja === 'semua' ? 'bg-white text-teksUtama shadow-sm' : 'text-teksSekunder hover:text-teksUtama') + '">Semua (' + semua.length + ')</button>' +
       '</div>' +
-      legendaSemua +
+      infoTab +
       '<div class="space-y-2.5">' + kartuHtml + '</div>' +
     '</div>';
   }

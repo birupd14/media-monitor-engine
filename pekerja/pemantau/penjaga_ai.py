@@ -23,6 +23,7 @@ MODEL_GROQ_BAWAAN = "llama-3.1-8b-instant"
 BATAS_KARAKTER_DESKRIPSI = 800
 BATAS_BYTES_THUMBNAIL = 2 * 1024 * 1024  # 2 MB
 INDIKASI_SAH = {"INDIKASI_AWAL", "PERLU_VERIFIKASI", "AMAN", "TIDAK_RELEVAN"}
+SENTIMEN_SAH = {"NEGATIF", "NETRAL", "POSITIF"}
 
 
 class AIGangguanError(RuntimeError):
@@ -31,7 +32,7 @@ class AIGangguanError(RuntimeError):
 
 @dataclass(frozen=True)
 class HasilPenjagaAI:
-    """Keputusan biner dan catatan ringkas dari Penjaga AI Mikro."""
+    """Keputusan biner, sentimen, skor risiko, dan catatan ringkas dari Penjaga AI Mikro."""
 
     relevan: bool
     indication: str
@@ -39,23 +40,34 @@ class HasilPenjagaAI:
     evidence_quote: str
     analyzer: str
     memakai_thumbnail: bool
+    sentiment: str = "NETRAL"
+    risk_score: int = 0
 
 
 def _bangun_prompt(*, nama_tokoh: str, judul: str, deskripsi: str, nama_kanal: str) -> str:
     potongan_desk = (deskripsi or "").strip()[:BATAS_KARAKTER_DESKRIPSI]
     return (
-        "Anda adalah penyaring relevansi video berita YouTube berbahasa Indonesia.\n"
+        "Anda adalah penyaring relevansi, sentimen, dan risiko awal video YouTube berbahasa Indonesia.\n"
         f"Target tokoh yang dipantau: {nama_tokoh}.\n"
-        "Tugas Anda: tentukan apakah video ini benar-benar membahas, menampilkan, atau "
-        "merujuk pada tokoh target tersebut (termasuk tulisan/wajah di gambar sampul jika ada), "
-        "atau justru membahas hal lain yang tidak terkait (misalnya nama kota, kuliner, loker, "
-        "atau topik non-tokoh).\n"
+        "Tugas Anda:\n"
+        "1. Tentukan apakah video ini benar-benar membahas, menampilkan, atau merujuk pada target "
+        "tokoh tersebut (termasuk tulisan/wajah di gambar sampul jika ada), atau membahas hal lain "
+        "yang tidak terkait (nama kota, kuliner, loker, atau topik non-tokoh).\n"
+        "2. Jika relevan, nilai nada (sentimen) terhadap target tokoh: NEGATIF, NETRAL, atau POSITIF.\n"
+        "3. Beri skor_risiko 0-100 untuk prioritas pemeriksaan hoaks/framing menyesatkan:\n"
+        "   - 80-100 (INDIKASI_AWAL): judul/sampul clickbait sensasional, tuduhan keras tanpa bukti, "
+        "dugaan hoaks, adu domba, atau framing menyesatkan.\n"
+        "   - 50-79 (PERLU_VERIFIKASI): kritik tajam, polemik, atau tudingan sensitif yang perlu "
+        "didengar dan dicek tim.\n"
+        "   - 0-35 (AMAN): berita normatif, seremonial, pujian, dukungan, atau liputan wajar.\n"
+        "   - 0 (TIDAK_RELEVAN): tidak membahas target tokoh.\n"
         f"Nama kanal: {nama_kanal or '-'}\n"
         f"Judul: {judul or '-'}\n"
         f"Deskripsi singkat: {potongan_desk or '-'}\n\n"
         "Balas HANYA dalam format JSON satu objek tanpa teks lain:\n"
         '{"relevan": true/false, "indikasi": "AMAN"|"INDIKASI_AWAL"|"PERLU_VERIFIKASI"|'
-        '"TIDAK_RELEVAN", "keyakinan": 0.0-1.0, "alasan_singkat": "maksimal 180 karakter"}'
+        '"TIDAK_RELEVAN", "sentimen": "NEGATIF"|"NETRAL"|"POSITIF", "skor_risiko": 0-100, '
+        '"keyakinan": 0.0-1.0, "alasan_singkat": "maksimal 180 karakter"}'
     )
 
 
@@ -87,6 +99,32 @@ def _normalisasi_hasil(
     else:
         indikasi = "AMAN"
 
+    sentimen_mentah = str(data.get("sentimen") or "").strip().upper()
+    if not relevan:
+        sentimen = "NETRAL"
+    elif sentimen_mentah in SENTIMEN_SAH:
+        sentimen = sentimen_mentah
+    elif indikasi in ("INDIKASI_AWAL", "PERLU_VERIFIKASI"):
+        sentimen = "NEGATIF"
+    else:
+        sentimen = "NETRAL"
+
+    bawaan_skor = (
+        0
+        if not relevan
+        else 85
+        if indikasi == "INDIKASI_AWAL"
+        else 60
+        if indikasi == "PERLU_VERIFIKASI"
+        else 15
+    )
+    try:
+        skor_mentah = data.get("skor_risiko")
+        skor_risiko = bawaan_skor if skor_mentah is None else int(round(float(skor_mentah)))
+    except (TypeError, ValueError):
+        skor_risiko = bawaan_skor
+    skor_risiko = 0 if not relevan else max(0, min(100, skor_risiko))
+
     try:
         keyakinan = float(data.get("keyakinan", 0.75))
     except (TypeError, ValueError):
@@ -101,6 +139,8 @@ def _normalisasi_hasil(
         evidence_quote=alasan,
         analyzer=analyzer,
         memakai_thumbnail=memakai_thumbnail,
+        sentiment=sentimen,
+        risk_score=skor_risiko,
     )
 
 

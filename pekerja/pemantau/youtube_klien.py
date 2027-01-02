@@ -51,6 +51,7 @@ class DetailVideo:
     view_count: int | None
     like_count: int | None
     title_hash: str
+    comment_count: int | None = None
 
 
 def urai_durasi_iso(durasi: str | None) -> int | None:
@@ -214,6 +215,7 @@ class KlienYouTube:
                         duration_seconds=durasi,
                         view_count=_angka_atau_none(statistik.get("viewCount")),
                         like_count=_angka_atau_none(statistik.get("likeCount")),
+                        comment_count=_angka_atau_none(statistik.get("commentCount")),
                         title_hash=hitung_sidik_jari_judul(judul, durasi),
                     )
                 )

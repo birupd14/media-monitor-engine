@@ -187,19 +187,26 @@ class KlienSupabase:
         evidence_quote: str,
         confidence: float,
         raw_result: dict[str, Any],
+        sentiment: str | None = None,
+        risk_score: int | None = None,
     ) -> None:
         """Tambah-saja hasil mesin ke `video_analyses` (terpisah total dari `human_reviews`)."""
+        isi: dict[str, Any] = {
+            "video_id": video_id,
+            "analyzer": analyzer,
+            "indication": indication,
+            "evidence_quote": evidence_quote,
+            "confidence": confidence,
+            "raw_result": raw_result,
+        }
+        if sentiment is not None:
+            isi["sentiment"] = sentiment
+        if risk_score is not None:
+            isi["risk_score"] = risk_score
         self._minta(
             "video_analyses",
             metode="POST",
-            isi={
-                "video_id": video_id,
-                "analyzer": analyzer,
-                "indication": indication,
-                "evidence_quote": evidence_quote,
-                "confidence": confidence,
-                "raw_result": raw_result,
-            },
+            isi=isi,
             prefer="return=minimal",
         )
 
