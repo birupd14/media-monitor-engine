@@ -389,3 +389,18 @@ def test_rem_kuota_harian_menghentikan_search_list():
     assert yt.panggilan_cari == []
     assert supa.run_selesai is not None
     assert supa.run_selesai["status"] == "PARTIAL"
+
+
+def test_baris_video_menyimpan_nama_kanal_dan_kosong_jadi_none():
+    from pemantau.pekerja_pencari import _bangun_baris_video
+
+    detail = _buat_detail("vid-kanal", "Judul Fiktif")
+    baris = _bangun_baris_video(detail, filter_status="PASSED_RULES", channel_uuid=None)
+    assert baris["channel_title"] == "Kanal Fiktif"
+
+    detail_kosong = _buat_detail("vid-kosong", "Judul Fiktif Dua")
+    detail_kosong = detail_kosong.__class__(**{**detail_kosong.__dict__, "nama_kanal": "  "})
+    baris_kosong = _bangun_baris_video(
+        detail_kosong, filter_status="PASSED_RULES", channel_uuid=None
+    )
+    assert baris_kosong["channel_title"] is None

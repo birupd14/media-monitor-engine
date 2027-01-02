@@ -7,6 +7,7 @@
 window.MejaSupabase = (function () {
   const KUNCI_SESI_LOKAL = 'meja_dengar_sesi_supabase_v1';
   const PERAN_RESMI = ['admin', 'final_checker', 'reviewer'];
+  const KUNCI_NAMA_TAMU = 'meja_dengar_nama_tamu_v1';
 
   let sesiAktif = null;
   let janjiSegarkanToken = null;
@@ -42,15 +43,39 @@ window.MejaSupabase = (function () {
     return 'Belum Diatur';
   }
 
+  /* --- Nama tamu (tersimpan di peramban ini saja) --- */
+  function bacaNamaTamu() {
+    try {
+      return String(localStorage.getItem(KUNCI_NAMA_TAMU) || '').trim();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function simpanNamaTamu(nama) {
+    const bersih = String(nama || '').trim().slice(0, 40);
+    try {
+      if (bersih) localStorage.setItem(KUNCI_NAMA_TAMU, bersih);
+    } catch (e) {
+      // Abaikan jika penyimpanan lokal dibatasi peramban
+    }
+    if (sesiAktif && sesiAktif.tamu && bersih) sesiAktif.namaTampil = bersih;
+    return bersih;
+  }
+
   function ekstrakProfilSesi(dataSesi) {
     if (!dataSesi || !dataSesi.access_token) return null;
     const payload = bacaPayloadJwt(dataSesi.access_token) || {};
     const user = dataSesi.user || {};
     const appMeta = payload.app_metadata || user.app_metadata || {};
     const userMeta = payload.user_metadata || user.user_metadata || {};
-    const peran = String(appMeta.role || '').trim();
+    // Tamu = sesi anonymous sign-in. Peran sebenarnya ditentukan basis data;
+    // di sini hanya untuk menyesuaikan tampilan (tamu diperlakukan sebagai Verifikator).
+    const tamu = payload.is_anonymous === true || user.is_anonymous === true;
+    const peran = tamu ? 'final_checker' : String(appMeta.role || '').trim();
     const email = user.email || payload.email || '';
     const namaTampil =
+      (tamu && bacaNamaTamu()) ||
       (userMeta.full_name && String(userMeta.full_name).trim()) ||
       (userMeta.name && String(userMeta.name).trim()) ||
       (email ? email.split('@')[0] : 'Anggota Tim');
@@ -69,7 +94,8 @@ window.MejaSupabase = (function () {
       email: email,
       namaTampil: namaTampil,
       peran: peran,
-      labelPeran: labelPeranIndonesia(peran),
+      tamu: tamu,
+      labelPeran: tamu ? 'Tamu Tim' : labelPeranIndonesia(peran),
       peranSah: PERAN_RESMI.indexOf(peran) !== -1,
       bisaVerifikasi: peran === 'admin' || peran === 'final_checker',
       adalahAdmin: peran === 'admin',
@@ -198,6 +224,35 @@ window.MejaSupabase = (function () {
     return sesiAktif;
   }
 
+  async function masukSebagaiTamu(nama) {
+    const konfig = ambilKonfig();
+    if (!konfig) {
+      throw new Error('Pengaturan Supabase belum terpasang (config.js kosong).');
+    }
+    const bersih = simpanNamaTamu(nama);
+    if (!bersih) throw new Error('Isi nama atau inisial Anda dulu.');
+
+    const resp = await fetch(konfig.url + '/auth/v1/signup', {
+      method: 'POST',
+      headers: {
+        apikey: konfig.kunciPublik,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ data: { full_name: bersih } }),
+    });
+    const tubuh = await resp.json().catch(function () { return {}; });
+    if (!resp.ok || !tubuh.access_token) {
+      if (/anonymous/i.test(String(tubuh.msg || tubuh.message || tubuh.error_description || ''))) {
+        throw new Error('Masuk langsung belum dinyalakan di Supabase (Allow anonymous sign-ins). Hubungi Admin.');
+      }
+      throw new Error(pesanGalatRamah(resp.status, tubuh));
+    }
+
+    sesiAktif = ekstrakProfilSesi(tubuh);
+    simpanSesiLokal(tubuh);
+    return sesiAktif;
+  }
+
   async function pulihkanSesi() {
     const konfig = ambilKonfig();
     if (!konfig) return null;
@@ -223,8 +278,12 @@ window.MejaSupabase = (function () {
   async function keluarSesi() {
     const konfig = ambilKonfig();
     const token = sesiAktif ? sesiAktif.accessToken : '';
+    const sedangTamu = Boolean(sesiAktif && sesiAktif.tamu);
     sesiAktif = null;
     simpanSesiLokal(null);
+    if (sedangTamu) {
+      try { localStorage.removeItem(KUNCI_NAMA_TAMU); } catch (e) {}
+    }
 
     if (konfig && token) {
       try {
@@ -305,7 +364,7 @@ window.MejaSupabase = (function () {
     const sesi = sesiAktif;
     const daftarJanji = [
       permintaanRest(
-        'videos?select=id,youtube_video_id,youtube_channel_id,channel_id,title,description,thumbnail_url,published_at,duration_seconds,view_count,like_count,source,filter_status,youtube_status,is_hidden,locked_by,locked_by_label,locked_at,lock_expires_at,created_at&filter_status=neq.REJECTED&is_hidden=eq.false&youtube_status=eq.AVAILABLE&order=published_at.desc.nullslast,created_at.desc&limit=250'
+        'videos?select=id,youtube_video_id,youtube_channel_id,channel_title,channel_id,title,description,thumbnail_url,published_at,duration_seconds,view_count,like_count,source,filter_status,youtube_status,is_hidden,locked_by,locked_by_label,locked_at,lock_expires_at,created_at&filter_status=neq.REJECTED&is_hidden=eq.false&youtube_status=eq.AVAILABLE&order=published_at.desc.nullslast,created_at.desc&limit=250'
       ),
       permintaanRest(
         'human_reviews?select=id,video_id,reviewer_id,content_label,safe_subtype,evidence_quote,actual_fact,marked_timestamps,verification_status,verified_by,verified_at,verification_note,created_at,updated_at&order=updated_at.desc&limit=600'
@@ -367,6 +426,7 @@ window.MejaSupabase = (function () {
 
     const payload = {
       youtube_video_id: data.youtubeVideoId,
+      channel_title: data.channelTitle || null,
       title: data.title,
       description: data.description || null,
       thumbnail_url: 'https://i.ytimg.com/vi/' + data.youtubeVideoId + '/hqdefault.jpg',
@@ -463,6 +523,9 @@ window.MejaSupabase = (function () {
     ambilKonfig: ambilKonfig,
     ambilSesiAktif: function () { return sesiAktif; },
     masukDenganEmail: masukDenganEmail,
+    masukSebagaiTamu: masukSebagaiTamu,
+    bacaNamaTamu: bacaNamaTamu,
+    simpanNamaTamu: simpanNamaTamu,
     pulihkanSesi: pulihkanSesi,
     keluarSesi: keluarSesi,
     ambilTarikanTerakhir: ambilTarikanTerakhir,

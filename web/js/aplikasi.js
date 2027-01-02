@@ -191,6 +191,71 @@
     return state.daftarVideo.find(function (v) { return v.id === id; }) || null;
   }
 
+  /* --- Nama kanal cadangan: oEmbed resmi YouTube (tanpa kuota, tanpa kunci) ---
+     Dipakai hanya untuk video yang belum punya nama kanal di basis data.
+     Hasil disimpan di peramban agar tidak diminta ulang. */
+  const KUNCI_CACHE_KANAL = 'meja_dengar_cache_kanal_v1';
+  let sedangMelengkapiKanal = false;
+
+  function bacaCacheKanal() {
+    try {
+      return JSON.parse(localStorage.getItem(KUNCI_CACHE_KANAL) || '{}') || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function simpanCacheKanal(peta) {
+    try {
+      localStorage.setItem(KUNCI_CACHE_KANAL, JSON.stringify(peta));
+    } catch (e) {
+      // Abaikan jika penyimpanan lokal penuh/dibatasi
+    }
+  }
+
+  async function lengkapiNamaKanalOembed() {
+    if (sedangMelengkapiKanal) return;
+    const cache = bacaCacheKanal();
+    const antre = state.daftarVideo
+      .filter(function (item) {
+        return !cache[item.youtubeVideoId] && /^Kanal /.test(item.kanal || '') && !item.kanalPasti;
+      })
+      .slice(0, 40);
+    if (antre.length === 0) return;
+
+    sedangMelengkapiKanal = true;
+    let adaPerubahan = false;
+    try {
+      for (let i = 0; i < antre.length; i += 4) {
+        const rombongan = antre.slice(i, i + 4);
+        await Promise.all(rombongan.map(async function (item) {
+          try {
+            const alamat = 'https://www.youtube.com/oembed?format=json&url=' +
+              encodeURIComponent('https://www.youtube.com/watch?v=' + item.youtubeVideoId);
+            const resp = await fetch(alamat);
+            if (!resp.ok) return;
+            const data = await resp.json();
+            const nama = String((data && data.author_name) || '').trim();
+            if (!nama) return;
+            cache[item.youtubeVideoId] = nama;
+            item.kanal = nama;
+            item.kanalPasti = true;
+            adaPerubahan = true;
+          } catch (e) {
+            // Gagal sementara: biarkan memakai tampilan cadangan
+          }
+        }));
+      }
+    } finally {
+      sedangMelengkapiKanal = false;
+    }
+    if (adaPerubahan) {
+      simpanCacheKanal(cache);
+      renderInfoVideo();
+      renderDaftarAntreanSemuaWadah();
+    }
+  }
+
   function gabungkanDataSupabase(dataMentah) {
     const petaReview = {};
     (dataMentah.reviews || []).forEach(function (rev) {
@@ -269,10 +334,14 @@
         ? penandaDariDraf
         : penandaDariDb;
 
-      const namaKanal =
+      const namaKanalPasti =
+        (v.channel_title && String(v.channel_title).trim()) ||
         state.kanalDariPemutar[v.youtube_video_id] ||
         (v.channel_id && petaKanal[v.channel_id]) ||
         (v.youtube_channel_id && petaKanal[v.youtube_channel_id]) ||
+        bacaCacheKanal()[v.youtube_video_id] ||
+        '';
+      const namaKanal = namaKanalPasti ||
         (v.youtube_channel_id ? 'Kanal ' + v.youtube_channel_id.slice(0, 12) : 'Kanal YouTube');
 
       const tokohVideo =
@@ -287,6 +356,7 @@
         deskripsi: v.description || 'Tidak ada deskripsi tambahan pada data video.',
         thumbnailUrl: v.thumbnail_url || ('https://i.ytimg.com/vi/' + v.youtube_video_id + '/hqdefault.jpg'),
         kanal: namaKanal,
+        kanalPasti: Boolean(namaKanalPasti),
         viewCount: v.view_count,
         publishedAt: v.published_at || v.created_at,
         durasi: Number(v.duration_seconds || 0),
@@ -721,6 +791,7 @@
       gabungkanDataSupabase(dataMentah);
       renderIndikatorTarikan();
       perbaruiLencanaNavigasi();
+      lengkapiNamaKanalOembed();
 
       if (state.menuAktif === 'ruang-kerja') {
         await pilihVideoDefaultRuangKerja();
@@ -749,6 +820,7 @@
 
       const dataMentah = await SB.ambilSemuaDataKerja();
       gabungkanDataSupabase(dataMentah);
+      lengkapiNamaKanalOembed();
 
       // Pertahankan penanda menit yang sedang disunting pada video aktif
       if (vAktifSebelum && penandaLokalSebelum) {
@@ -2065,9 +2137,26 @@
 
     if (btnSimpan) btnSimpan.disabled = true;
     try {
+      let namaKanalManual = null;
+      try {
+        const respOembed = await fetch(
+          'https://www.youtube.com/oembed?format=json&url=' +
+          encodeURIComponent('https://www.youtube.com/watch?v=' + youtubeVideoId)
+        );
+        if (respOembed.ok) {
+          const infoOembed = await respOembed.json();
+          if (infoOembed && infoOembed.author_name) {
+            namaKanalManual = String(infoOembed.author_name).trim() || null;
+          }
+        }
+      } catch (e) {
+        // Jika gagal ambil nama kanal, tetap lanjut simpan video manual
+      }
+
       const tokohAktifIds = state.daftarTokoh.filter(function (f) { return f.is_active; }).map(function (f) { return f.id; });
       const videoBaru = await SB.tambahVideoManual({
         youtubeVideoId: youtubeVideoId,
+        channelTitle: namaKanalManual,
         title: judul,
         description: deskripsi,
         figureIds: tokohAktifIds,
@@ -2185,9 +2274,12 @@
     const infoEmail = document.getElementById('menuInfoEmail');
     const infoPeran = document.getElementById('menuInfoPeran');
 
-    if (lblPeran) lblPeran.textContent = 'Peran: ' + sesi.labelPeran;
+    if (lblPeran) lblPeran.textContent = sesi.tamu ? sesi.namaTampil : 'Peran: ' + sesi.labelPeran;
     if (infoEmail) infoEmail.textContent = sesi.email || sesi.namaTampil;
-    if (infoPeran) infoPeran.textContent = sesi.labelPeran + ' (' + sesi.peran + ')';
+    if (infoPeran) infoPeran.textContent = sesi.tamu ? 'Tamu Tim' : sesi.labelPeran + ' (' + sesi.peran + ')';
+    if (infoEmail && sesi.tamu) infoEmail.textContent = sesi.namaTampil;
+    const btnUbahNama = document.getElementById('tombolUbahNama');
+    if (btnUbahNama) btnUbahNama.classList.toggle('hidden', !sesi.tamu);
 
     YT.inisialisasi({
       onWaktuBerubah: function (waktu, durasi) {
@@ -2277,6 +2369,48 @@
   }
 
   function pasangSemuaEventStatis() {
+    // Masuk langsung sebagai tamu tim (cukup nama/inisial)
+    const formTamu = document.getElementById('formMasukTamu');
+    if (formTamu) {
+      const inputNama = document.getElementById('inputNamaTamu');
+      if (inputNama && SB.bacaNamaTamu()) inputNama.value = SB.bacaNamaTamu();
+      formTamu.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        const btn = document.getElementById('tombolMasukTamu');
+        const galatBox = document.getElementById('pesanGalatLogin');
+        if (galatBox) galatBox.classList.add('hidden');
+        if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan ruang kerja…'; }
+        try {
+          const sesi = await SB.masukSebagaiTamu(inputNama ? inputNama.value : '');
+          await masukKeAplikasi(sesi);
+        } catch (e) {
+          if (galatBox) {
+            galatBox.textContent = e.message;
+            galatBox.classList.remove('hidden');
+          }
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = 'Masuk Langsung'; }
+        }
+      });
+    }
+
+    const btnUbahNama = document.getElementById('tombolUbahNama');
+    if (btnUbahNama) {
+      btnUbahNama.addEventListener('click', function () {
+        tutupDropdownLainnya();
+        const baru = window.prompt('Nama atau inisial Anda:', SB.bacaNamaTamu());
+        if (baru === null) return;
+        const bersih = SB.simpanNamaTamu(baru);
+        if (!bersih) return;
+        if (state.sesi) state.sesi.namaTampil = bersih;
+        const infoEmail = document.getElementById('menuInfoEmail');
+        const lblPeran = document.getElementById('labelPeranHeader');
+        if (infoEmail) infoEmail.textContent = bersih;
+        if (lblPeran) lblPeran.textContent = bersih;
+        tampilkanNotif('Nama diubah menjadi ' + bersih + '.', 'hijau');
+      });
+    }
+
     // Form Login
     const formLogin = document.getElementById('formLoginInternal');
     if (formLogin) {
@@ -2470,14 +2604,23 @@
     if (!konfig) {
       const warn = document.getElementById('peringatanKonfigLogin');
       const btn = document.getElementById('tombolMasukLogin');
+      const btnTamu = document.getElementById('tombolMasukTamu');
       if (warn) warn.classList.remove('hidden');
       if (btn) btn.disabled = true;
+      if (btnTamu) btnTamu.disabled = true;
       return;
     }
 
     const sesiTersimpan = await SB.pulihkanSesi();
     if (sesiTersimpan) {
       await masukKeAplikasi(sesiTersimpan);
+    } else if (SB.bacaNamaTamu()) {
+      // Pernah masuk sebagai tamu di peramban ini: langsung masuk tanpa layar apa pun
+      try {
+        await masukKeAplikasi(await SB.masukSebagaiTamu(SB.bacaNamaTamu()));
+      } catch (e) {
+        tampilkanLayarLogin(e.message);
+      }
     } else {
       tampilkanLayarLogin('');
     }

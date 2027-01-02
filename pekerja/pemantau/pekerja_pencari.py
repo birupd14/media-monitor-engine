@@ -79,6 +79,7 @@ def _bangun_baris_video(
     return {
         "youtube_video_id": detail.youtube_video_id,
         "youtube_channel_id": detail.youtube_channel_id or None,
+        "channel_title": (detail.nama_kanal or "").strip() or None,
         "channel_id": channel_uuid,
         "title": detail.title or "(tanpa judul)",
         "description": None if ringkas_ditolak else (detail.description or None),
