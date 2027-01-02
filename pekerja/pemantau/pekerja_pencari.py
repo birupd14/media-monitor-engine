@@ -180,7 +180,7 @@ def _nilai_nada_video_lolos(
     supabase: KlienSupabase,
     penjaga_ai: PenjagaAIMikro,
 ) -> bool:
-    """Nilai sentimen & skor risiko untuk video yang sudah lolos Lapis 1 (tidak memblokir simpan)."""
+    """Nilai sentimen & skor risiko video lolos Lapis 1 tanpa memblokir simpan."""
     try:
         hasil_ai = penjaga_ai.nilai_video(
             nama_tokoh=nama_tokoh,

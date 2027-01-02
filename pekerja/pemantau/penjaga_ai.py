@@ -47,15 +47,17 @@ class HasilPenjagaAI:
 def _bangun_prompt(*, nama_tokoh: str, judul: str, deskripsi: str, nama_kanal: str) -> str:
     potongan_desk = (deskripsi or "").strip()[:BATAS_KARAKTER_DESKRIPSI]
     return (
-        "Anda adalah penyaring relevansi, sentimen, dan risiko awal video YouTube berbahasa Indonesia.\n"
+        "Anda adalah penyaring relevansi, sentimen, dan risiko awal video YouTube "
+        "berbahasa Indonesia.\n"
         f"Target tokoh yang dipantau: {nama_tokoh}.\n"
         "Tugas Anda:\n"
         "1. Tentukan apakah video ini benar-benar membahas, menampilkan, atau merujuk pada target "
         "tokoh tersebut (termasuk tulisan/wajah di gambar sampul jika ada), atau membahas hal lain "
         "yang tidak terkait (nama kota, kuliner, loker, atau topik non-tokoh).\n"
-        "2. Jika relevan, nilai nada (sentimen) terhadap target tokoh: NEGATIF, NETRAL, atau POSITIF.\n"
+        "2. Jika relevan, nilai nada (sentimen) terhadap target tokoh: "
+        "NEGATIF, NETRAL, atau POSITIF.\n"
         "3. Beri skor_risiko 0-100 untuk prioritas pemeriksaan hoaks/framing menyesatkan:\n"
-        "   - 80-100 (INDIKASI_AWAL): judul/sampul clickbait sensasional, tuduhan keras tanpa bukti, "
+        "   - 80-100 (INDIKASI_AWAL): judul/sampul clickbait sensasional, tuduhan keras, "
         "dugaan hoaks, adu domba, atau framing menyesatkan.\n"
         "   - 50-79 (PERLU_VERIFIKASI): kritik tajam, polemik, atau tudingan sensitif yang perlu "
         "didengar dan dicek tim.\n"
