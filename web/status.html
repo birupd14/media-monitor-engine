@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Status Koneksi</title>
+  <link rel="stylesheet" href="status.css">
+</head>
+<body>
+  <main>
+    <h1>Status Koneksi</h1>
+    <p class="catatan">Halaman ringan untuk memeriksa apakah hosting dan basis data sudah tersambung. Tidak menampilkan data apa pun.</p>
+    <ul id="daftar">
+      <li id="hosting" class="menunggu"><b>Hosting</b> <span>memeriksa…</span></li>
+      <li id="konfigurasi" class="menunggu"><b>Pengaturan</b> <span>memeriksa…</span></li>
+      <li id="basis-data" class="menunggu"><b>Basis data</b> <span>memeriksa…</span></li>
+      <li id="gembok" class="menunggu"><b>Gembok pengunjung</b> <span>memeriksa…</span></li>
+    </ul>
+    <p class="catatan" id="waktu"></p>
+  </main>
+  <script src="config.js" onerror="window.PEMANTAU_KONFIG=null"></script>
+  <script src="status.js"></script>
+</body>
+</html>

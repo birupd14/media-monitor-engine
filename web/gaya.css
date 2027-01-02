@@ -1,0 +1,92 @@
+/* =====================================================================
+   GAYA VISUAL DASHBOARD INTERNAL "MEJA DENGAR & VERIFIKASI"
+   Nuansa biru minimalis, ramah HP, Tablet, dan Desktop.
+   ===================================================================== */
+
+:root {
+  --kanvas: #F4F7FC;
+  --kartu: #FFFFFF;
+  --garis: #E2E8F4;
+  --teks-utama: #0F1E3A;
+  --teks-sekunder: #5B6F8E;
+  --biru-utama: #1E4FD6;
+  --biru-hover: #163EB0;
+  --biru-muda: #EEF4FF;
+  --biru-muda-pekat: #DCE8FF;
+  --hijau-status: #0F8A5F;
+  --kuning-status: #C77700;
+  --merah-status: #C93636;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--kanvas);
+  color: var(--teks-utama);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Gulir halus tanpa batang gulir mengganggu di tab kecil */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Batang gulir tipis untuk daftar antrean desktop */
+.gulir-tipis::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.gulir-tipis::-webkit-scrollbar-track {
+  background: transparent;
+}
+.gulir-tipis::-webkit-scrollbar-thumb {
+  background: #CBD7EA;
+  border-radius: 9999px;
+}
+
+/* Animasi laci akordeon buka-tutup halus */
+.laci-akordeon {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.laci-akordeon.terbuka {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.laci-akordeon-dalam {
+  overflow: hidden;
+}
+
+/* Pemutar YouTube resmi mengisi penuh bingkai 16:9 */
+#wadahIframeYoutube iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Pembatas 2 baris teks */
+.baris-maks-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Efek sentuh tombol geser detik agar tidak menyeleksi teks */
+.tombol-tahan-geser {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}

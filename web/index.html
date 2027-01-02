@@ -1,25 +1,544 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow">
-  <title>Status Koneksi</title>
-  <link rel="stylesheet" href="status.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Meja Dengar &amp; Verifikasi — Ruang Kerja Internal</title>
+
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN dengan palet biru minimalis resmi -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            kanvas: '#F4F7FC',
+            kartu: '#FFFFFF',
+            garis: '#E2E8F4',
+            teksUtama: '#0F1E3A',
+            teksSekunder: '#5B6F8E',
+            biruUtama: '#1E4FD6',
+            biruHover: '#163EB0',
+            biruMuda: '#EEF4FF',
+            biruMudaPekat: '#DCE8FF',
+            hijauStatus: '#0F8A5F',
+            kuningStatus: '#C77700',
+            merahStatus: '#C93636',
+          },
+        },
+      },
+    };
+  </script>
+
+  <link rel="stylesheet" href="gaya.css" />
 </head>
-<body>
-  <main>
-    <h1>Status Koneksi</h1>
-    <p class="catatan">Halaman ringan untuk memeriksa apakah hosting dan basis data sudah tersambung. Tidak menampilkan data apa pun.</p>
-    <ul id="daftar">
-      <li id="hosting" class="menunggu"><b>Hosting</b> <span>memeriksa…</span></li>
-      <li id="konfigurasi" class="menunggu"><b>Pengaturan</b> <span>memeriksa…</span></li>
-      <li id="basis-data" class="menunggu"><b>Basis data</b> <span>memeriksa…</span></li>
-      <li id="gembok" class="menunggu"><b>Gembok pengunjung</b> <span>memeriksa…</span></li>
-    </ul>
-    <p class="catatan" id="waktu"></p>
-  </main>
+<body class="min-h-screen flex flex-col bg-kanvas text-teksUtama antialiased">
+
+  <!-- ==================== 0. GERBANG LOGIN INTERNAL ==================== -->
+  <section id="gerbangLogin" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl border border-garis shadow-xl p-6">
+      <div class="flex flex-col items-center text-center mb-5">
+        <div class="w-12 h-12 rounded-2xl bg-biruUtama text-white flex items-center justify-center mb-3 shadow-md">
+          <svg class="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+        </div>
+        <h1 class="font-bold text-lg text-teksUtama">Meja Dengar &amp; Verifikasi</h1>
+        <p class="text-xs text-teksSekunder mt-1">
+          Akses khusus tim internal terdaftar. Pendaftaran akun mandiri dimatikan demi keamanan data.
+        </p>
+      </div>
+
+      <div id="peringatanKonfigLogin" class="hidden mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-kuningStatus">
+        Pengaturan koneksi Supabase belum terpasang. Jalankan <code>python3 web/buat_config.py</code> atau periksa variabel publik di Cloudflare.
+      </div>
+
+      <div id="pesanGalatLogin" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-merahStatus font-medium"></div>
+
+      <form id="formLoginInternal" class="space-y-3.5" autocomplete="on">
+        <div>
+          <label for="inputEmailLogin" class="block text-xs font-semibold text-teksUtama mb-1">Email Tim</label>
+          <input
+            id="inputEmailLogin"
+            type="email"
+            required
+            autocomplete="username"
+            placeholder="nama@tim.internal"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-garis bg-kanvas focus:bg-white focus:outline-none focus:ring-2 focus:ring-biruUtama/30 focus:border-biruUtama transition"
+          />
+        </div>
+        <div>
+          <label for="inputSandiLogin" class="block text-xs font-semibold text-teksUtama mb-1">Kata Sandi</label>
+          <input
+            id="inputSandiLogin"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••••••"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-garis bg-kanvas focus:bg-white focus:outline-none focus:ring-2 focus:ring-biruUtama/30 focus:border-biruUtama transition"
+          />
+        </div>
+        <button
+          id="tombolMasukLogin"
+          type="submit"
+          class="w-full min-h-[44px] py-2.5 rounded-xl bg-biruUtama hover:bg-biruHover disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition"
+        >
+          Masuk ke Ruang Kerja
+        </button>
+      </form>
+
+      <p class="mt-5 pt-4 border-t border-garis text-[11px] text-center text-teksSekunder leading-relaxed">
+        Pemutaran video memakai pemutar resmi YouTube sesuai
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-biruUtama hover:underline font-medium">Ketentuan Layanan YouTube</a>
+        dan
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" class="text-biruUtama hover:underline font-medium">Kebijakan Privasi Google</a>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ==================== APLIKASI UTAMA (SETELAH LOGIN) ==================== -->
+  <div id="aplikasiUtama" class="hidden min-h-screen flex flex-col">
+
+    <!-- ==================== 1. BILAH ATAS (HEADER) ==================== -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-garis">
+      <div class="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+        <!-- Kiri: Logo + Peran + Lampu Tarikan Terakhir -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-biruUtama text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+          </div>
+          <div class="flex flex-col leading-tight min-w-0">
+            <span class="font-bold text-sm sm:text-base tracking-tight text-teksUtama truncate">Meja Dengar</span>
+            <span id="labelPeranHeader" class="text-[11px] text-teksSekunder truncate">Memuat akun…</span>
+          </div>
+
+          <!-- Indikator Tarikan Terakhir (dari tabel collector_runs) -->
+          <button
+            id="tombolTarikanTerakhir"
+            type="button"
+            title="Klik untuk melihat detail & menyegarkan status Tarikan Terakhir"
+            class="ml-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-garis bg-kanvas hover:bg-biruMuda text-xs font-medium transition shrink-0"
+          >
+            <span id="titikTarikan" class="w-2.5 h-2.5 rounded-full bg-teksSekunder shrink-0"></span>
+            <span id="teksTarikan" class="hidden sm:inline text-teksUtama">Tarikan: memuat…</span>
+          </button>
+        </div>
+
+        <!-- Tengah: 3 Menu Utama (Desktop & Tablet md:flex) -->
+        <nav class="hidden md:flex items-center bg-kanvas p-1 rounded-xl border border-garis" aria-label="Navigasi utama">
+          <button
+            id="navDesktopRuangKerja"
+            type="button"
+            data-menu="ruang-kerja"
+            class="nav-utama-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2"
+          >
+            <span>Ruang Kerja</span>
+            <span id="lencanaDesktopRuangKerja" class="px-1.5 py-0.5 text-[11px] rounded-full bg-biruMudaPekat text-biruUtama font-bold">0</span>
+          </button>
+          <button
+            id="navDesktopVerifikasi"
+            type="button"
+            data-menu="verifikasi"
+            class="nav-utama-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2"
+          >
+            <span>Verifikasi</span>
+            <span id="lencanaDesktopVerifikasi" class="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-100 text-kuningStatus font-bold">0</span>
+          </button>
+          <button
+            id="navDesktopRekapitulasi"
+            type="button"
+            data-menu="rekapitulasi"
+            class="nav-utama-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2"
+          >
+            <span>Rekapitulasi</span>
+            <span id="lencanaDesktopRekapitulasi" class="px-1.5 py-0.5 text-[11px] rounded-full bg-emerald-100 text-hijauStatus font-bold">0</span>
+          </button>
+        </nav>
+
+        <!-- Kanan: Tombol + Tautan & Menu Titik Tiga (...) -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            id="tombolBukaModalTautan"
+            type="button"
+            class="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-biruUtama hover:bg-biruHover text-white text-xs sm:text-sm font-semibold transition shadow-sm"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            <span>Tautan</span>
+          </button>
+
+          <!-- Menu Titik Tiga (...) -->
+          <div class="relative">
+            <button
+              id="tombolMenuLainnya"
+              type="button"
+              aria-label="Menu Lainnya"
+              class="w-9 h-9 rounded-lg border border-garis bg-white hover:bg-biruMuda text-teksUtama flex items-center justify-center transition"
+            >
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>
+              </svg>
+            </button>
+
+            <div
+              id="dropdownMenuLainnya"
+              class="hidden absolute right-0 mt-2 w-64 bg-white rounded-xl border border-garis shadow-xl py-2 z-50"
+            >
+              <div class="px-3.5 py-2 border-b border-garis">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-teksSekunder">Akun Aktif</p>
+                <p id="menuInfoEmail" class="text-xs font-semibold text-teksUtama truncate mt-0.5">-</p>
+                <p id="menuInfoPeran" class="text-[11px] text-biruUtama font-semibold mt-0.5">-</p>
+              </div>
+
+              <div class="py-1">
+                <button id="tombolSegarkanData" type="button" class="w-full text-left px-3.5 py-2.5 text-sm text-teksUtama hover:bg-biruMuda flex items-center gap-2.5 transition">
+                  <svg class="w-4 h-4 text-biruUtama" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                  <span>Segarkan Antrean</span>
+                </button>
+                <button id="tombolEksporSemuaJson" type="button" class="w-full text-left px-3.5 py-2.5 text-sm text-teksUtama hover:bg-biruMuda flex items-center gap-2.5 transition">
+                  <svg class="w-4 h-4 text-hijauStatus" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                  <span>Ekspor Cadangan (JSON)</span>
+                </button>
+                <button id="tombolEksporSemuaCsv" type="button" class="w-full text-left px-3.5 py-2.5 text-sm text-teksUtama hover:bg-biruMuda flex items-center gap-2.5 transition">
+                  <svg class="w-4 h-4 text-hijauStatus" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                  <span>Ekspor Cadangan (CSV)</span>
+                </button>
+              </div>
+
+              <div class="border-t border-garis pt-1">
+                <button id="tombolKeluar" type="button" class="w-full text-left px-3.5 py-2.5 text-sm text-merahStatus hover:bg-red-50 font-semibold flex items-center gap-2.5 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                  <span>Keluar dari Sesi</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== 2. KONTEN UTAMA ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 pt-3 sm:pt-5 pb-24 md:pb-10">
+
+      <!-- Layar Memuat Data -->
+      <div id="layarMemuat" class="hidden bg-white rounded-2xl border border-garis p-10 text-center space-y-2 shadow-sm">
+        <div class="w-8 h-8 mx-auto rounded-full border-2 border-biruMudaPekat border-t-biruUtama animate-spin"></div>
+        <p class="font-semibold text-sm text-teksUtama">Mengambil daftar video dan status terbaru dari Supabase…</p>
+      </div>
+
+      <!-- ===== SEKSI KERJA BERSAMA: MENU 1 (RUANG KERJA) & MENU 2 (VERIFIKASI) ===== -->
+      <!-- Pemutar YouTube berada di dalam wadah tetap agar tidak memuat ulang saat panel lain diperbarui -->
+      <section id="seksiKerja" class="hidden">
+        <!-- Bar Cepat Khusus HP & Tablet (< lg) -->
+        <div class="lg:hidden mb-3 flex items-center justify-between gap-2">
+          <div id="infoBarCepatMobile" class="text-xs text-teksSekunder truncate">
+            <span class="font-semibold text-teksUtama">Ruang Kerja Tim</span> · Langsung putar &amp; nilai
+          </div>
+          <button
+            id="tombolBukaLaciAntrean"
+            type="button"
+            class="px-3.5 py-2 rounded-xl bg-white border border-biruUtama/40 text-biruUtama text-xs font-bold shadow-sm hover:bg-biruMuda shrink-0"
+          >
+            Antrean (0)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- KOLOM KIRI (8 Kolom Desktop) -->
+          <div class="lg:col-span-8 space-y-4">
+
+            <!-- Pesan Kosong / Akses Terbatas -->
+            <div id="kotakKosongKerja" class="hidden bg-white rounded-2xl border border-garis p-8 sm:p-10 text-center space-y-2 shadow-sm"></div>
+
+            <!-- KARTU PEMUTAR RESMI YOUTUBE (Sticky di HP, Statis di Tablet/Desktop) -->
+            <div id="blokPemutarUtama" class="hidden sticky top-14 md:static z-30 bg-white rounded-2xl border border-garis shadow-sm overflow-hidden">
+              <!-- Bar Info Kunci 5 Menit (Tampil saat Ruang Kerja mengunci video) -->
+              <div id="barInfoKunci" class="hidden px-3.5 py-2 bg-biruMuda border-b border-biruMudaPekat flex items-center justify-between gap-2 text-xs"></div>
+
+              <!-- Bar Atas Pemutar (Status + Tombol Perkecil Khusus HP) -->
+              <div class="px-3 py-1.5 bg-[#0F1E3A] text-white flex items-center justify-between gap-2 text-[11px]">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span id="statusPemutarPill" class="px-2 py-0.5 rounded bg-white/15 font-medium truncate">Pemutar Resmi YouTube</span>
+                  <span id="badgeGeserDetik" class="hidden px-2 py-0.5 rounded bg-biruUtama text-white font-semibold">Menggeser per detik…</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    id="tombolMiniHp"
+                    type="button"
+                    class="md:hidden px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 font-semibold"
+                  >
+                    Perkecil Layar
+                  </button>
+                  <span id="labelKecepatanPill" class="px-2 py-0.5 rounded bg-black/35 font-mono">1x</span>
+                </div>
+              </div>
+
+              <!-- Layar IFrame YouTube Resmi 16:9 -->
+              <div id="bingkaiPemutarYoutube" class="relative aspect-video bg-[#0F1E3A] transition-all duration-200 overflow-hidden">
+                <div id="wadahIframeYoutube" class="w-full h-full"></div>
+
+                <!-- Pesan Fallback bila pemilik video mematikan fitur tanam (embed) -->
+                <div id="overlayGalatYoutube" class="hidden absolute inset-0 bg-[#0F1E3A]/95 text-white flex flex-col items-center justify-center p-5 text-center gap-2.5 z-10">
+                  <p id="teksGalatYoutube" class="text-xs sm:text-sm font-medium max-w-md leading-relaxed">
+                    Pemilik video membatasi pemutaran tanam. Anda tetap dapat menonton langsung di YouTube dan mencatat penanda di sini.
+                  </p>
+                  <a id="tautanGalatYoutube" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-biruUtama hover:bg-biruHover text-white text-xs font-bold shadow">
+                    Buka Video di YouTube ↗
+                  </a>
+                </div>
+              </div>
+
+              <!-- Garis Waktu & Pin Oranye Penanda Menit -->
+              <div class="px-3.5 py-2 bg-[#142547] text-white space-y-1.5">
+                <div id="garisWaktuVideo" class="relative h-2.5 bg-white/25 rounded-full cursor-pointer">
+                  <div id="barProgresVideo" class="h-full bg-white rounded-full transition-all duration-150" style="width: 0%;"></div>
+                  <div id="wadahPinGarisWaktu" class="absolute inset-0"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-blue-100 font-mono">
+                  <span id="teksWaktuVideo">00:00 / 00:00</span>
+                  <span id="teksJumlahPin">0 penanda menit</span>
+                </div>
+              </div>
+
+              <!-- Tombol Kontrol Ramah Sentuh (min-h-[44px]) -->
+              <div class="p-3 bg-white border-t border-garis space-y-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    id="tombolPutarJeda"
+                    type="button"
+                    class="min-h-[44px] px-4 rounded-xl bg-biruUtama hover:bg-biruHover text-white text-sm font-semibold flex items-center gap-1.5 shadow-sm transition flex-1 sm:flex-none justify-center"
+                  >
+                    ▶ Putar
+                  </button>
+
+                  <button
+                    id="tombolMundur5"
+                    type="button"
+                    title="Klik: mundur 5 dtk · Tekan lama: mundur per detik"
+                    class="tombol-tahan-geser min-h-[44px] px-3.5 rounded-xl border border-garis bg-kanvas hover:bg-biruMuda active:bg-biruMudaPekat text-teksUtama text-xs sm:text-sm font-semibold transition"
+                  >
+                    -5 dtk
+                  </button>
+
+                  <button
+                    id="tombolMaju5"
+                    type="button"
+                    title="Klik: maju 5 dtk · Tekan lama: maju per detik"
+                    class="tombol-tahan-geser min-h-[44px] px-3.5 rounded-xl border border-garis bg-kanvas hover:bg-biruMuda active:bg-biruMudaPekat text-teksUtama text-xs sm:text-sm font-semibold transition"
+                  >
+                    +5 dtk
+                  </button>
+
+                  <select
+                    id="pilihKecepatanPutar"
+                    aria-label="Kecepatan putar"
+                    class="min-h-[44px] px-2.5 rounded-xl border border-garis bg-white text-xs sm:text-sm font-semibold text-teksUtama focus:outline-none focus:border-biruUtama cursor-pointer"
+                  >
+                    <option value="0.25">0.25x</option>
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                  </select>
+
+                  <button
+                    id="tombolJedaSesiDesktop"
+                    type="button"
+                    class="hidden sm:inline-flex min-h-[44px] px-3 rounded-xl border border-garis bg-white hover:bg-kanvas text-xs font-semibold text-teksSekunder items-center transition"
+                  >
+                    Jeda Sesi
+                  </button>
+                </div>
+
+                <!-- Baris Tandai Menit (Khusus Ruang Kerja) -->
+                <div id="barisAksiTandai" class="flex items-center gap-2">
+                  <button
+                    id="tombolTandaiMenit"
+                    type="button"
+                    class="min-h-[44px] flex-1 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-kuningStatus text-sm font-bold flex items-center justify-center gap-2 transition"
+                  >
+                    ⚑ Tandai Menit (<span id="labelMenitTombolTandai">00:00</span>)
+                  </button>
+                  <button
+                    id="tombolJedaSesiHp"
+                    type="button"
+                    class="sm:hidden min-h-[44px] px-3 rounded-xl border border-garis bg-white text-xs font-semibold text-teksSekunder"
+                  >
+                    Jeda
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Info Metadata Video -->
+            <div id="slotInfoVideo"></div>
+
+            <!-- Konten Bawah Pemutar (Laci Akordeon + Panel Penilaian / Panel Verifikasi) -->
+            <div id="slotKontenBawah" class="space-y-4"></div>
+          </div>
+
+          <!-- KOLOM KANAN (4 Kolom Desktop): Panel Daftar Antrean -->
+          <aside class="hidden lg:block lg:col-span-4 bg-white rounded-2xl border border-garis p-4 shadow-sm sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto gulir-tipis">
+            <h2 id="judulAntreanDesktop" class="font-bold text-sm text-teksUtama mb-3">Daftar Antrean Ruang Kerja</h2>
+            <div id="slotAntreanDesktop"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ===== SEKSI MENU 3: REKAPITULASI ===== -->
+      <section id="seksiRekapitulasi" class="hidden"></section>
+
+      <!-- Catatan Kaki Ringkas Khusus HP (tetap di atas bilah bawah) -->
+      <div class="md:hidden mt-6 pt-4 border-t border-garis text-[11px] text-teksSekunder text-center leading-relaxed">
+        Pemutar resmi YouTube ·
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-biruUtama underline">Ketentuan YouTube</a>
+        ·
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" class="text-biruUtama underline">Privasi Google</a>
+      </div>
+    </main>
+
+    <!-- ==================== 3. CATATAN KAKI KEPATUHAN (DESKTOP & TABLET) ==================== -->
+    <footer class="hidden md:block border-t border-garis bg-white/80 py-4 px-5 text-xs text-teksSekunder">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+        <p>Dashboard Internal Meja Dengar &amp; Verifikasi · Tidak mengunduh berkas video/audio.</p>
+        <p>
+          Pemutaran video menggunakan pemutar resmi YouTube sesuai
+          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-biruUtama hover:underline font-medium">Ketentuan Layanan YouTube</a>
+          dan
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" class="text-biruUtama hover:underline font-medium">Kebijakan Privasi Google</a>.
+        </p>
+      </div>
+    </footer>
+
+    <!-- ==================== 4. BILAH BAWAH KHUSUS HP (md:hidden) ==================== -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-garis shadow-[0_-4px_16px_rgba(15,30,58,0.06)]" aria-label="Navigasi bawah">
+      <div class="grid grid-cols-3 h-[64px]">
+        <button
+          id="navHpRuangKerja"
+          type="button"
+          data-menu="ruang-kerja"
+          class="nav-hp-btn flex flex-col items-center justify-center gap-0.5 relative transition"
+        >
+          <div class="relative">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span id="lencanaHpRuangKerja" class="absolute -top-1.5 -right-3 px-1.5 text-[10px] rounded-full bg-biruUtama text-white font-bold">0</span>
+          </div>
+          <span class="text-[11px] font-semibold">Ruang Kerja</span>
+        </button>
+
+        <button
+          id="navHpVerifikasi"
+          type="button"
+          data-menu="verifikasi"
+          class="nav-hp-btn flex flex-col items-center justify-center gap-0.5 relative transition"
+        >
+          <div class="relative">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span id="lencanaHpVerifikasi" class="absolute -top-1.5 -right-3 px-1.5 text-[10px] rounded-full bg-kuningStatus text-white font-bold">0</span>
+          </div>
+          <span class="text-[11px] font-semibold">Verifikasi</span>
+        </button>
+
+        <button
+          id="navHpRekapitulasi"
+          type="button"
+          data-menu="rekapitulasi"
+          class="nav-hp-btn flex flex-col items-center justify-center gap-0.5 relative transition"
+        >
+          <div class="relative">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+            </svg>
+            <span id="lencanaHpRekapitulasi" class="absolute -top-1.5 -right-3 px-1.5 text-[10px] rounded-full bg-hijauStatus text-white font-bold">0</span>
+          </div>
+          <span class="text-[11px] font-semibold">Rekapitulasi</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ==================== 5. LACI GESER ANTREAN (HP BOTTOM SHEET & TABLET SLIDE-OVER) ==================== -->
+    <div id="wadahLaciAntrean" class="hidden fixed inset-0 z-50">
+      <div id="latarLaciAntrean" class="absolute inset-0 bg-teksUtama/40 backdrop-blur-[1px]"></div>
+      <div
+        id="panelLaciAntrean"
+        class="absolute bottom-0 inset-x-0 md:inset-y-0 md:left-auto md:right-0 md:w-[400px] max-h-[85vh] md:max-h-full bg-white rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl flex flex-col overflow-hidden"
+      >
+        <div class="flex items-center justify-between px-4 py-3 border-b border-garis bg-biruMuda/50 relative">
+          <div class="w-8 h-1 rounded-full bg-garis md:hidden absolute top-1.5 left-1/2 -translate-x-1/2"></div>
+          <h3 id="judulLaciAntrean" class="font-bold text-sm text-teksUtama">Daftar Antrean Video</h3>
+          <button id="tombolTutupLaciAntrean" type="button" aria-label="Tutup laci antrean" class="w-8 h-8 rounded-lg bg-white border border-garis flex items-center justify-center text-teksSekunder hover:text-teksUtama">
+            ✕
+          </button>
+        </div>
+        <div id="isiLaciAntrean" class="flex-1 overflow-y-auto p-3 gulir-tipis"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 6. MODAL TAMBAH TAUTAN MANUAL ==================== -->
+    <div id="modalTautan" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div id="latarModalTautan" class="absolute inset-0 bg-teksUtama/45 backdrop-blur-[1px]"></div>
+      <div class="relative bg-white rounded-2xl border border-garis shadow-2xl w-full max-w-md p-5 z-10">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-base text-teksUtama">Tambah Tautan Video Manual</h3>
+          <button id="tombolTutupModalTautan" type="button" aria-label="Tutup" class="w-8 h-8 rounded-lg hover:bg-kanvas text-teksSekunder">✕</button>
+        </div>
+        <p class="text-xs text-teksSekunder mb-4">
+          Masukkan tautan video YouTube temuan lapangan agar langsung disimpan ke Supabase (<code>MANUAL_ADDED</code>) dan masuk Antrean Ruang Kerja.
+        </p>
+        <form id="formTautanManual" class="space-y-3">
+          <div>
+            <label for="inputTautanManual" class="block text-xs font-semibold text-teksUtama mb-1">Tautan YouTube <span class="text-merahStatus">*</span></label>
+            <input id="inputTautanManual" type="url" required placeholder="https://www.youtube.com/watch?v=..." class="w-full px-3 py-2.5 text-sm rounded-xl border border-garis focus:outline-none focus:ring-2 focus:ring-biruUtama/30 focus:border-biruUtama" />
+          </div>
+          <div>
+            <label for="inputJudulManual" class="block text-xs font-semibold text-teksUtama mb-1">Judul Video <span class="text-merahStatus">*</span></label>
+            <input id="inputJudulManual" type="text" required placeholder="Tuliskan judul singkat video temuan..." class="w-full px-3 py-2.5 text-sm rounded-xl border border-garis focus:outline-none focus:ring-2 focus:ring-biruUtama/30 focus:border-biruUtama" />
+          </div>
+          <div>
+            <label for="inputDeskripsiManual" class="block text-xs font-semibold text-teksUtama mb-1">Catatan / Deskripsi Singkat (Opsional)</label>
+            <textarea id="inputDeskripsiManual" rows="2" placeholder="Keterangan ringkas temuan lapangan..." class="w-full px-3 py-2 text-sm rounded-xl border border-garis focus:outline-none focus:ring-2 focus:ring-biruUtama/30 focus:border-biruUtama"></textarea>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-teksUtama cursor-pointer pt-1">
+            <input id="cekBerisikoManual" type="checkbox" class="rounded border-garis text-biruUtama focus:ring-biruUtama" />
+            <span>Tandai sebagai <strong>Potensi Risiko</strong> (tampil di sub-tab Berisiko)</span>
+          </label>
+          <div class="flex items-center justify-end gap-2 pt-3">
+            <button id="tombolBatalModalTautan" type="button" class="px-4 py-2 rounded-xl border border-garis text-sm font-semibold text-teksSekunder hover:bg-kanvas">Batal</button>
+            <button id="tombolSimpanTautanManual" type="submit" class="px-4 py-2 rounded-xl bg-biruUtama hover:bg-biruHover disabled:opacity-60 text-white text-sm font-semibold shadow-sm">Masukkan ke Antrean</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== 7. NOTIFIKASI TOAST HALUS ==================== -->
+  <div id="wadahToast" class="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 pointer-events-none items-center md:items-end"></div>
+
+  <!-- ==================== 8. SKRIP KONFIGURASI & MODUL APLIKASI ==================== -->
   <script src="config.js" onerror="window.PEMANTAU_KONFIG=null"></script>
-  <script src="status.js"></script>
+  <script src="js/supabase_klien.js"></script>
+  <script src="js/pemutar_youtube.js"></script>
+  <script src="js/prompt_dan_ekspor.js"></script>
+  <script src="js/aplikasi.js"></script>
 </body>
 </html>
